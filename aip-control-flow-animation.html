@@ -197,11 +197,16 @@
     margin-bottom: 6px;
   }
   .phase-icon {
-    font-size: 16px;
-    width: 24px;
-    text-align: center;
+    width: 18px;
+    height: 18px;
     flex-shrink: 0;
+    color: var(--accent);
   }
+  .phase-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+  .phase-icon.deny { color: var(--red); }
   .phase-title {
     font-weight: 600;
     font-size: 13px;
@@ -457,7 +462,7 @@ const scenarios = [
     archStages: ['arch-agent', 'arch-resolve', 'arch-policy', 'arch-dispatch', 'arch-evidence'],
     phases: [
       {
-        id: 'request', icon: '📨', title: 'Invocation Request Received',
+        id: 'request', icon: 'normal', title: 'Invocation Request Received',
         tag: ['core', 'AIP Core'],
         body: [
           { label: 'capability', value: 'filesystem.read_file', cls: '' },
@@ -469,7 +474,7 @@ const scenarios = [
         duration: 800,
       },
       {
-        id: 'resolve', icon: '🔍', title: 'Stage 1: Capability Resolution',
+        id: 'resolve', icon: 'normal', title: 'Stage 1: Capability Resolution',
         tag: ['core', 'Registry'],
         body: [
           { label: 'lookup', value: 'filesystem.read_file@1.0', cls: 'ok' },
@@ -482,7 +487,7 @@ const scenarios = [
         duration: 600,
       },
       {
-        id: 'policy', icon: '🛡️', title: 'Stage 2: Policy Evaluation',
+        id: 'policy', icon: 'normal', title: 'Stage 2: Policy Evaluation',
         tag: ['policy', 'Policy Engine'],
         body: [
           { label: 'policies', value: '3 registered, 0 matching', cls: '' },
@@ -494,7 +499,7 @@ const scenarios = [
         duration: 700,
       },
       {
-        id: 'dispatch', icon: '🚀', title: 'Stage 3: Execution Dispatch',
+        id: 'dispatch', icon: 'normal', title: 'Stage 3: Execution Dispatch',
         tag: ['transport', 'MCP'],
         body: [
           { label: 'transport', value: 'MCP (stdio)', cls: 'ok' },
@@ -507,7 +512,7 @@ const scenarios = [
         duration: 1000,
       },
       {
-        id: 'evidence', icon: '📜', title: 'Stage 4: Evidence Recording',
+        id: 'evidence', icon: 'normal', title: 'Stage 4: Evidence Recording',
         tag: ['evidence', 'Immutable'],
         body: [
           { label: 'evidence_id', value: 'ev_a1b2c3d4', cls: 'ok' },
@@ -520,7 +525,7 @@ const scenarios = [
         duration: 600,
       },
       {
-        id: 'response', icon: '✅', title: 'Invocation Response',
+        id: 'response', icon: 'normal', title: 'Invocation Response',
         tag: ['core', 'Complete'],
         body: [
           { label: 'status', value: 'success', cls: 'ok' },
@@ -543,7 +548,7 @@ const scenarios = [
     archStages: ['arch-agent', 'arch-resolve', 'arch-policy', 'arch-dispatch', 'arch-evidence'],
     phases: [
       {
-        id: 'request', icon: '📨', title: 'Invocation Request Received',
+        id: 'request', icon: 'normal', title: 'Invocation Request Received',
         tag: ['core', 'AIP Core'],
         body: [
           { label: 'capability', value: 'filesystem.write_file', cls: '' },
@@ -554,7 +559,7 @@ const scenarios = [
         duration: 800,
       },
       {
-        id: 'resolve', icon: '🔍', title: 'Stage 1: Capability Resolution',
+        id: 'resolve', icon: 'normal', title: 'Stage 1: Capability Resolution',
         tag: ['core', 'Registry'],
         body: [
           { label: 'lookup', value: 'filesystem.write_file@1.0', cls: 'ok' },
@@ -565,7 +570,7 @@ const scenarios = [
         duration: 600,
       },
       {
-        id: 'policy', icon: '🛡️', title: 'Stage 2: Policy Evaluation (2 policies match)',
+        id: 'policy', icon: 'normal', title: 'Stage 2: Policy Evaluation (2 policies match)',
         tag: ['policy', 'MODIFY'],
         body: [
           { label: 'pol_sandbox', value: 'ALLOW — path starts_with /workspace', cls: 'ok' },
@@ -577,7 +582,7 @@ const scenarios = [
         duration: 1000,
       },
       {
-        id: 'dispatch', icon: '🚀', title: 'Stage 3: Execution Dispatch (dry_run)',
+        id: 'dispatch', icon: 'normal', title: 'Stage 3: Execution Dispatch (dry_run)',
         tag: ['transport', 'MCP + dry_run'],
         body: [
           { label: 'transport', value: 'MCP (stdio)', cls: 'ok' },
@@ -588,7 +593,7 @@ const scenarios = [
         duration: 900,
       },
       {
-        id: 'evidence', icon: '📜', title: 'Stage 4: Evidence Recording',
+        id: 'evidence', icon: 'normal', title: 'Stage 4: Evidence Recording',
         tag: ['evidence', 'Immutable'],
         body: [
           { label: 'evidence_id', value: 'ev_e5f6g7h8', cls: 'ok' },
@@ -599,7 +604,7 @@ const scenarios = [
         duration: 600,
       },
       {
-        id: 'response', icon: '✅', title: 'Invocation Response (modified)',
+        id: 'response', icon: 'normal', title: 'Invocation Response (modified)',
         tag: ['core', 'Complete'],
         body: [
           { label: 'status', value: 'success', cls: 'ok' },
@@ -619,7 +624,7 @@ const scenarios = [
     archStages: ['arch-agent', 'arch-resolve', 'arch-policy'],
     phases: [
       {
-        id: 'request', icon: '📨', title: 'Invocation Request Received',
+        id: 'request', icon: 'normal', title: 'Invocation Request Received',
         tag: ['core', 'AIP Core'],
         body: [
           { label: 'capability', value: 'filesystem.write_file', cls: '' },
@@ -630,7 +635,7 @@ const scenarios = [
         duration: 800,
       },
       {
-        id: 'resolve', icon: '🔍', title: 'Stage 1: Capability Resolution',
+        id: 'resolve', icon: 'normal', title: 'Stage 1: Capability Resolution',
         tag: ['core', 'Registry'],
         body: [
           { label: 'lookup', value: 'filesystem.write_file@1.0', cls: 'ok' },
@@ -639,7 +644,7 @@ const scenarios = [
         duration: 500,
       },
       {
-        id: 'policy', icon: '🚫', title: 'Stage 2: Policy DENIES — Sandbox Violation',
+        id: 'policy', icon: 'deny', title: 'Stage 2: Policy DENIES — Sandbox Violation',
         tag: ['policy', 'DENY'],
         body: [
           { label: 'pol_sandbox', value: 'path "/etc/shadow" does NOT start_with "/workspace"', cls: 'deny' },
@@ -651,7 +656,7 @@ const scenarios = [
         duration: 800,
       },
       {
-        id: 'evidence', icon: '📜', title: 'Evidence Recorded (denial)',
+        id: 'evidence', icon: 'normal', title: 'Evidence Recorded (denial)',
         tag: ['evidence', 'Denied'],
         body: [
           { label: 'status', value: 'DENIED', cls: 'deny' },
@@ -662,7 +667,7 @@ const scenarios = [
         duration: 600,
       },
       {
-        id: 'response', icon: '❌', title: 'Invocation Response — DENIED',
+        id: 'response', icon: 'deny', title: 'Invocation Response — DENIED',
         tag: ['core', 'Blocked'],
         body: [
           { label: 'status', value: 'denied', cls: 'deny' },
@@ -682,7 +687,7 @@ const scenarios = [
     archStages: ['arch-agent', 'arch-resolve', 'arch-policy'],
     phases: [
       {
-        id: 'request', icon: '📨', title: 'Invocation Request Received',
+        id: 'request', icon: 'normal', title: 'Invocation Request Received',
         tag: ['core', 'AIP Core'],
         body: [
           { label: 'capability', value: 'filesystem.delete_file', cls: '' },
@@ -693,7 +698,7 @@ const scenarios = [
         duration: 800,
       },
       {
-        id: 'resolve', icon: '🔍', title: 'Stage 1: Capability Resolution',
+        id: 'resolve', icon: 'normal', title: 'Stage 1: Capability Resolution',
         tag: ['core', 'Registry'],
         body: [
           { label: 'lookup', value: 'filesystem.delete_file@1.0', cls: 'ok' },
@@ -702,7 +707,7 @@ const scenarios = [
         duration: 500,
       },
       {
-        id: 'policy', icon: '🚫', title: 'Stage 2: Policy DENIES — CRITICAL Blocked for Agents',
+        id: 'policy', icon: 'deny', title: 'Stage 2: Policy DENIES — CRITICAL Blocked for Agents',
         tag: ['policy', 'DENY'],
         body: [
           { label: 'pol_no_agent', value: 'Agents cannot perform CRITICAL operations', cls: 'deny' },
@@ -714,7 +719,7 @@ const scenarios = [
         duration: 800,
       },
       {
-        id: 'evidence', icon: '📜', title: 'Evidence Recorded (CRITICAL denial)',
+        id: 'evidence', icon: 'normal', title: 'Evidence Recorded (CRITICAL denial)',
         tag: ['evidence', 'Denied'],
         body: [
           { label: 'status', value: 'DENIED', cls: 'deny' },
@@ -725,7 +730,7 @@ const scenarios = [
         duration: 600,
       },
       {
-        id: 'response', icon: '❌', title: 'Invocation Response — DENIED',
+        id: 'response', icon: 'deny', title: 'Invocation Response — DENIED',
         tag: ['core', 'Blocked'],
         body: [
           { label: 'status', value: 'denied', cls: 'deny' },
@@ -737,6 +742,32 @@ const scenarios = [
     ],
   },
 ];
+
+// ── SVG Icons ──
+const svgIcons = {
+  inbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+  zap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+  scroll: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+  ban: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>',
+  xCircle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>',
+};
+
+const phaseIconMap = {
+  request: 'inbox', resolve: 'search', policy: 'shield',
+  dispatch: 'zap', evidence: 'scroll', response: 'check',
+};
+
+function getPhaseIcon(p) {
+  const isDeny = p.icon === 'deny';
+  let key;
+  if (isDeny && p.id.includes('policy')) key = 'ban';
+  else if (isDeny && (p.id.includes('resp') || p.id.includes('response'))) key = 'xCircle';
+  else key = phaseIconMap[p.id] || 'inbox';
+  return { svg: svgIcons[key], isDeny };
+}
 
 // ── State ──
 let currentScenario = 0;
@@ -788,7 +819,7 @@ function buildTimeline() {
       <div class="dot"></div>
       <div class="phase-card">
         <div class="phase-header">
-          <span class="phase-icon">${p.icon}</span>
+          <span class="phase-icon ${p.icon === 'deny' ? 'deny' : ''}">${getPhaseIcon(p).svg}</span>
           <span class="phase-title">${p.title}</span>
           <span class="phase-tag ${tagCls}">${tagText}</span>
         </div>
