@@ -1,0 +1,279 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aip-spec.org/v1/evidence.json",
+  "title": "AIP Evidence Record",
+  "description": "Immutable audit record produced by every invocation. Evidence enables compliance audit, cost analysis, incident investigation, and execution replay.",
+  "type": "object",
+  "required": [
+    "evidence_id",
+    "invocation_id",
+    "capability_id",
+    "actor",
+    "timestamp",
+    "status"
+  ],
+  "properties": {
+    "evidence_id": {
+      "type": "string",
+      "description": "Globally unique identifier for this evidence record.",
+      "examples": ["ev_x9y8z7"]
+    },
+    "invocation_id": {
+      "type": "string",
+      "description": "The invocation this evidence records."
+    },
+    "capability_id": {
+      "type": "string",
+      "description": "Which capability was invoked."
+    },
+    "capability_version": {
+      "type": "string",
+      "description": "Version of the capability at invocation time."
+    },
+    "actor": {
+      "type": "object",
+      "required": ["actor_id", "actor_type"],
+      "properties": {
+        "actor_id": { "type": "string" },
+        "actor_type": {
+          "type": "string",
+          "enum": ["agent", "user", "system", "scheduler"]
+        },
+        "session_id": { "type": "string" },
+        "delegation_chain": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the invocation occurred (ISO 8601)."
+    },
+    "timestamp_ms": {
+      "type": "integer",
+      "description": "Unix timestamp in milliseconds, for high-precision ordering."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["success", "error", "denied", "timeout", "circuit_open", "quota_exceeded"],
+      "description": "Outcome of the invocation."
+    },
+    "risk_tier": {
+      "type": "string",
+      "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+      "description": "Risk tier of the capability at invocation time."
+    },
+    "context": {
+      "type": "object",
+      "description": "Execution context from the invocation request.",
+      "properties": {
+        "run_id": { "type": "string" },
+        "plan_id": { "type": "string" },
+        "step_index": { "type": "integer" },
+        "parent_invocation_id": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "input_digest": {
+      "type": "string",
+      "description": "SHA-256 hash of the invocation input. Allows audit without storing sensitive data.",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "input_snapshot": {
+      "type": "object",
+      "description": "Full input parameters. OPTIONAL — may be omitted for sensitive data. If present, hash must match input_digest.",
+      "additionalProperties": true
+    },
+    "output_digest": {
+      "type": "string",
+      "description": "SHA-256 hash of the invocation output.",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "output_summary": {
+      "type": "object",
+      "description": "Summarized output (e.g., truncated, redacted). For audit review without full replay.",
+      "additionalProperties": true
+    },
+    "policy_evaluations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["policy_id", "decision"],
+        "properties": {
+          "policy_id": { "type": "string" },
+          "rule_id": { "type": "string" },
+          "decision": {
+            "type": "string",
+            "enum": ["allow", "deny", "require_approval", "modify", "log_only"]
+          },
+          "reason_code": { "type": "string" },
+          "evaluation_ms": {
+            "type": "integer",
+            "description": "Time spent evaluating this policy."
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "All policy evaluations applied to this invocation."
+    },
+    "cost": {
+      "type": "object",
+      "properties": {
+        "latency_ms": {
+          "type": "integer",
+          "description": "Total wall-clock time."
+        },
+        "execution_ms": {
+          "type": "integer",
+          "description": "Time spent in the execution layer (excludes policy evaluation)."
+        },
+        "tokens_consumed": {
+          "type": "integer"
+        },
+        "cost_units": {
+          "type": "number"
+        },
+        "cost_currency": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "execution": {
+      "type": "object",
+      "description": "Execution layer details.",
+      "properties": {
+        "transport_type": {
+          "type": "string",
+          "enum": ["mcp", "rest", "cli", "internal", "container", "worker"]
+        },
+        "endpoint": {
+          "type": "string",
+          "description": "Which endpoint handled the invocation."
+        },
+        "retry_count": {
+          "type": "integer",
+          "default": 0
+        },
+        "circuit_state": {
+          "type": "string",
+          "enum": ["closed", "open", "half_open"],
+          "description": "Circuit breaker state at invocation time."
+        }
+      },
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string" },
+        "retryable": { "type": "boolean" }
+      },
+      "description": "Error details, if status != 'success'.",
+      "additionalProperties": true
+    },
+    "trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["event", "timestamp_ms"],
+        "properties": {
+          "event": {
+            "type": "string",
+            "description": "Trace event type.",
+            "examples": ["policy_start", "policy_end", "execution_start", "execution_end", "retry", "circuit_trip"]
+          },
+          "timestamp_ms": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Detailed execution trace. Present when invocation was requested with trace=true."
+    },
+    "replay": {
+      "type": "object",
+      "description": "Replay support. Allows deterministic re-execution for debugging.",
+      "properties": {
+        "deterministic": {
+          "type": "boolean",
+          "description": "Whether this invocation can be deterministically replayed."
+        },
+        "replay_digest": {
+          "type": "string",
+          "description": "Hash of all inputs needed to replay this invocation."
+        },
+        "replay_bundle_ref": {
+          "type": "string",
+          "description": "Reference to a stored replay bundle."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+
+  "examples": [
+    {
+      "evidence_id": "ev_x9y8z7",
+      "invocation_id": "inv_a1b2c3d4",
+      "capability_id": "github.repo.read",
+      "capability_version": "1.0",
+      "actor": {
+        "actor_id": "agent-executor-1",
+        "actor_type": "agent",
+        "session_id": "session_xyz",
+        "delegation_chain": ["user_alice", "planner_agent", "agent-executor-1"]
+      },
+      "timestamp": "2026-03-15T10:30:00Z",
+      "timestamp_ms": 1773835800000,
+      "status": "success",
+      "risk_tier": "LOW",
+      "context": {
+        "run_id": "run_001",
+        "plan_id": "plan_abc",
+        "step_index": 2
+      },
+      "input_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output_digest": "sha256:abc123def456789abc123def456789abc123def456789abc123def456789abcd",
+      "output_summary": {
+        "bytes_returned": 4096,
+        "content_type": "text/markdown"
+      },
+      "policy_evaluations": [
+        {
+          "policy_id": "pol_github_read",
+          "rule_id": "allow_authenticated",
+          "decision": "allow",
+          "reason_code": "ACTOR_HAS_SCOPE",
+          "evaluation_ms": 1
+        }
+      ],
+      "cost": {
+        "latency_ms": 142,
+        "execution_ms": 138,
+        "tokens_consumed": 0,
+        "cost_units": 0.001,
+        "cost_currency": "USD"
+      },
+      "execution": {
+        "transport_type": "mcp",
+        "endpoint": "github-mcp",
+        "retry_count": 0,
+        "circuit_state": "closed"
+      },
+      "replay": {
+        "deterministic": true,
+        "replay_digest": "sha256:deadbeef..."
+      }
+    }
+  ]
+}

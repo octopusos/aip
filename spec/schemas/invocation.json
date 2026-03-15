@@ -1,0 +1,298 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aip-spec.org/v1/invocation.json",
+  "title": "AIP Invocation",
+  "description": "A single request-response cycle against a capability. Every invocation passes through the AIP control plane (policy check, quota check) before reaching the execution layer.",
+
+  "definitions": {
+    "InvocationRequest": {
+      "type": "object",
+      "required": ["invocation_id", "capability_id", "actor", "input"],
+      "properties": {
+        "invocation_id": {
+          "type": "string",
+          "description": "Globally unique identifier for this invocation.",
+          "examples": ["inv_a1b2c3d4"]
+        },
+        "capability_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+          "description": "The capability being invoked."
+        },
+        "capability_version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+$",
+          "description": "Required capability version. If omitted, latest is used."
+        },
+        "actor": {
+          "$ref": "#/definitions/Actor",
+          "description": "Who or what is making this invocation."
+        },
+        "input": {
+          "type": "object",
+          "description": "Input parameters conforming to the capability's input_schema.",
+          "additionalProperties": true
+        },
+        "context": {
+          "$ref": "#/definitions/InvocationContext",
+          "description": "Optional execution context."
+        },
+        "options": {
+          "type": "object",
+          "description": "Invocation-level overrides.",
+          "properties": {
+            "dry_run": {
+              "type": "boolean",
+              "description": "Execute without side effects, if the capability supports it.",
+              "default": false
+            },
+            "timeout_ms": {
+              "type": "integer",
+              "minimum": 100,
+              "description": "Override the capability's default timeout."
+            },
+            "priority": {
+              "type": "string",
+              "enum": ["low", "normal", "high", "critical"],
+              "default": "normal"
+            },
+            "trace": {
+              "type": "boolean",
+              "description": "Enable detailed tracing for this invocation.",
+              "default": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "InvocationResponse": {
+      "type": "object",
+      "required": ["invocation_id", "status"],
+      "properties": {
+        "invocation_id": {
+          "type": "string",
+          "description": "Matches the request's invocation_id."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["success", "error", "denied", "timeout", "circuit_open", "quota_exceeded"],
+          "description": "Outcome of the invocation."
+        },
+        "output": {
+          "type": "object",
+          "description": "Result data conforming to the capability's output_schema. Present when status = 'success'.",
+          "additionalProperties": true
+        },
+        "error": {
+          "$ref": "#/definitions/InvocationError",
+          "description": "Error details. Present when status != 'success'."
+        },
+        "cost": {
+          "$ref": "#/definitions/InvocationCost",
+          "description": "Resource consumption for this invocation."
+        },
+        "evidence_id": {
+          "type": "string",
+          "description": "Pointer to the Evidence record created for this invocation."
+        },
+        "policy_decisions": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/PolicyDecisionSummary" },
+          "description": "Summary of policy decisions applied to this invocation."
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "Actor": {
+      "type": "object",
+      "required": ["actor_id", "actor_type"],
+      "properties": {
+        "actor_id": {
+          "type": "string",
+          "description": "Unique identifier for the actor."
+        },
+        "actor_type": {
+          "type": "string",
+          "enum": ["agent", "user", "system", "scheduler"],
+          "description": "What kind of entity is making the invocation."
+        },
+        "session_id": {
+          "type": "string",
+          "description": "Session or run identifier for grouping related invocations."
+        },
+        "delegation_chain": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Chain of delegation from original actor. Enables multi-agent audit trails.",
+          "examples": [["user_alice", "planner_agent", "executor_agent"]]
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "InvocationContext": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "description": "Top-level run/task identifier."
+        },
+        "plan_id": {
+          "type": "string",
+          "description": "Plan this invocation belongs to, if any."
+        },
+        "step_index": {
+          "type": "integer",
+          "description": "Position within a plan's step sequence."
+        },
+        "parent_invocation_id": {
+          "type": "string",
+          "description": "If this invocation was triggered by another invocation."
+        },
+        "idempotency_key": {
+          "type": "string",
+          "description": "Client-provided key for safe retries."
+        }
+      },
+      "additionalProperties": true
+    },
+
+    "InvocationError": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "CAPABILITY_NOT_FOUND",
+            "CAPABILITY_VERSION_NOT_FOUND",
+            "CAPABILITY_VERSION_INCOMPATIBLE",
+            "INPUT_VALIDATION_FAILED",
+            "POLICY_DENIED",
+            "QUOTA_EXCEEDED",
+            "AUTH_REQUIRED",
+            "AUTH_FAILED",
+            "EXECUTION_FAILED",
+            "TIMEOUT",
+            "CIRCUIT_OPEN",
+            "TRANSPORT_ERROR",
+            "INTERNAL_ERROR"
+          ],
+          "description": "Machine-readable error code."
+        },
+        "message": {
+          "type": "string",
+          "description": "Human-readable error message."
+        },
+        "detail": {
+          "type": "object",
+          "description": "Additional structured error context.",
+          "additionalProperties": true
+        },
+        "retryable": {
+          "type": "boolean",
+          "description": "Whether the client should retry this invocation.",
+          "default": false
+        },
+        "retry_after_ms": {
+          "type": "integer",
+          "description": "Suggested wait time before retry, in milliseconds."
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "InvocationCost": {
+      "type": "object",
+      "properties": {
+        "latency_ms": {
+          "type": "integer",
+          "description": "Total wall-clock time for this invocation."
+        },
+        "tokens_consumed": {
+          "type": "integer",
+          "description": "LLM tokens consumed, if applicable."
+        },
+        "cost_units": {
+          "type": "number",
+          "description": "Abstract cost units (implementation-defined)."
+        },
+        "cost_currency": {
+          "type": "string",
+          "description": "Currency for cost_units (e.g., 'USD', 'credits')."
+        }
+      },
+      "additionalProperties": true
+    },
+
+    "PolicyDecisionSummary": {
+      "type": "object",
+      "required": ["policy_id", "decision"],
+      "properties": {
+        "policy_id": {
+          "type": "string"
+        },
+        "decision": {
+          "type": "string",
+          "enum": ["allow", "deny", "require_approval", "modify"]
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+
+  "oneOf": [
+    { "$ref": "#/definitions/InvocationRequest" },
+    { "$ref": "#/definitions/InvocationResponse" }
+  ],
+
+  "examples": [
+    {
+      "invocation_id": "inv_a1b2c3d4",
+      "capability_id": "github.repo.read",
+      "actor": {
+        "actor_id": "agent-executor-1",
+        "actor_type": "agent",
+        "session_id": "session_xyz",
+        "delegation_chain": ["user_alice", "planner_agent", "agent-executor-1"]
+      },
+      "input": {
+        "repo": "octopusos/octopus",
+        "path": "README.md"
+      },
+      "options": {
+        "trace": true
+      }
+    },
+    {
+      "invocation_id": "inv_a1b2c3d4",
+      "status": "success",
+      "output": {
+        "content": "# OctopusOS\n...",
+        "encoding": "utf-8",
+        "size_bytes": 4096
+      },
+      "cost": {
+        "latency_ms": 142,
+        "tokens_consumed": 0,
+        "cost_units": 0.001,
+        "cost_currency": "USD"
+      },
+      "evidence_id": "ev_x9y8z7",
+      "policy_decisions": [
+        {
+          "policy_id": "pol_github_read",
+          "decision": "allow",
+          "reason": "Actor has repo:read scope"
+        }
+      ]
+    }
+  ]
+}

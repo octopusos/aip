@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aip-spec.org/v1/capability.json",
+  "title": "AIP Capability Contract",
+  "description": "Declares a governed capability that an agent system can invoke. A capability is the fundamental unit of AIP — it describes what can be done, what it risks, and how it executes.",
+  "type": "object",
+  "required": [
+    "capability_id",
+    "version",
+    "risk_tier",
+    "description",
+    "input_schema",
+    "output_schema"
+  ],
+  "properties": {
+    "capability_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+      "description": "Dot-separated hierarchical identifier. Examples: 'github.repo.read', 'filesystem.write', 'browser.navigate'.",
+      "examples": ["github.repo.read", "filesystem.write", "database.query"]
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+$",
+      "description": "Semantic version (major.minor). Breaking changes increment major.",
+      "examples": ["1.0", "2.1"]
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "Human-readable description of what this capability does."
+    },
+    "risk_tier": {
+      "type": "string",
+      "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+      "description": "Risk classification. LOW = read-only/safe. MEDIUM = external access. HIGH = data mutation. CRITICAL = financial/irreversible."
+    },
+    "owner": {
+      "type": "string",
+      "description": "Organization or system that owns this capability.",
+      "examples": ["github", "internal", "aws"]
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Freeform tags for discovery and filtering.",
+      "examples": [["vcs", "read-only"], ["storage", "write", "cloud"]]
+    },
+    "input_schema": {
+      "type": "object",
+      "description": "JSON Schema defining the capability's input parameters.",
+      "additionalProperties": true
+    },
+    "output_schema": {
+      "type": "object",
+      "description": "JSON Schema defining the capability's output structure.",
+      "additionalProperties": true
+    },
+    "constraints": {
+      "type": "object",
+      "description": "Runtime constraints on this capability.",
+      "properties": {
+        "max_calls_per_minute": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Rate limit per minute."
+        },
+        "max_calls_per_day": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Rate limit per day."
+        },
+        "max_tokens_per_call": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Maximum token budget per invocation."
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 100,
+          "description": "Maximum execution time in milliseconds."
+        },
+        "idempotent": {
+          "type": "boolean",
+          "description": "Whether repeated calls with same input produce same effect.",
+          "default": false
+        },
+        "dry_run_supported": {
+          "type": "boolean",
+          "description": "Whether this capability supports a no-side-effect dry run.",
+          "default": false
+        },
+        "rollback_supported": {
+          "type": "boolean",
+          "description": "Whether this capability can undo its effects.",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "auth_requirements": {
+      "type": "object",
+      "description": "Authentication requirements for this capability.",
+      "properties": {
+        "required": {
+          "type": "boolean",
+          "default": false
+        },
+        "methods": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["oauth2", "api_key", "oidc", "mtls", "bearer_token"]
+          },
+          "description": "Supported authentication methods."
+        },
+        "scopes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Required OAuth/OIDC scopes.",
+          "examples": [["repo:read", "repo:status"]]
+        }
+      },
+      "additionalProperties": false
+    },
+    "execution": {
+      "type": "object",
+      "description": "Execution binding — how this capability is actually run. AIP is execution-agnostic; this section declares the transport.",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["mcp", "rest", "cli", "internal", "container", "worker"],
+          "description": "Transport type."
+        },
+        "endpoint": {
+          "type": "string",
+          "description": "MCP server name, REST URL, CLI command, container image, or worker queue."
+        },
+        "method": {
+          "type": "string",
+          "description": "Tool name (MCP), HTTP method (REST), or subcommand (CLI)."
+        },
+        "config": {
+          "type": "object",
+          "description": "Transport-specific configuration.",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "lifecycle": {
+      "type": "object",
+      "description": "Lifecycle metadata for capability maturity tracking.",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["shadow", "staged", "active", "deprecated"],
+          "description": "Current lifecycle stage. shadow = monitoring only, staged = limited rollout, active = production, deprecated = being phased out.",
+          "default": "active"
+        },
+        "promoted_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When this capability was last promoted."
+        },
+        "deprecated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When this capability was deprecated."
+        },
+        "successor": {
+          "type": "string",
+          "description": "capability_id of the replacement, if deprecated."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "examples": [
+    {
+      "capability_id": "github.repo.read",
+      "version": "1.0",
+      "description": "Read files and metadata from a GitHub repository.",
+      "risk_tier": "LOW",
+      "owner": "github",
+      "tags": ["vcs", "read-only"],
+      "input_schema": {
+        "type": "object",
+        "required": ["repo"],
+        "properties": {
+          "repo": { "type": "string", "description": "Owner/repo format" },
+          "path": { "type": "string", "default": "/" },
+          "ref": { "type": "string", "default": "main" }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "content": { "type": "string" },
+          "encoding": { "type": "string" },
+          "size_bytes": { "type": "integer" }
+        }
+      },
+      "constraints": {
+        "max_calls_per_minute": 60,
+        "timeout_ms": 10000,
+        "idempotent": true
+      },
+      "auth_requirements": {
+        "required": true,
+        "methods": ["oauth2", "bearer_token"],
+        "scopes": ["repo:read"]
+      },
+      "execution": {
+        "type": "mcp",
+        "endpoint": "github-mcp",
+        "method": "get_file_contents"
+      },
+      "lifecycle": {
+        "status": "active"
+      }
+    },
+    {
+      "capability_id": "filesystem.write",
+      "version": "1.0",
+      "description": "Write content to a file on the local filesystem.",
+      "risk_tier": "HIGH",
+      "owner": "internal",
+      "tags": ["storage", "write", "local"],
+      "input_schema": {
+        "type": "object",
+        "required": ["path", "content"],
+        "properties": {
+          "path": { "type": "string" },
+          "content": { "type": "string" },
+          "mode": { "type": "string", "enum": ["overwrite", "append"], "default": "overwrite" }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string", "enum": ["ok", "error"] },
+          "bytes_written": { "type": "integer" }
+        }
+      },
+      "constraints": {
+        "max_calls_per_minute": 30,
+        "timeout_ms": 5000,
+        "idempotent": false,
+        "rollback_supported": true
+      },
+      "execution": {
+        "type": "internal",
+        "method": "fs.write"
+      }
+    }
+  ]
+}

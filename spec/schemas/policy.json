@@ -1,0 +1,284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aip-spec.org/v1/policy.json",
+  "title": "AIP Policy",
+  "description": "Governance rules that gate, shape, or deny capability invocations. Policies are evaluated by the AIP control plane before every invocation reaches the execution layer.",
+  "type": "object",
+  "required": ["policy_id", "target", "rules"],
+  "properties": {
+    "policy_id": {
+      "type": "string",
+      "description": "Unique identifier for this policy.",
+      "examples": ["pol_fs_write_restricted"]
+    },
+    "description": {
+      "type": "string",
+      "description": "Human-readable description of what this policy enforces."
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether this policy is currently active."
+    },
+    "priority": {
+      "type": "integer",
+      "default": 100,
+      "description": "Evaluation order. Lower = evaluated first. Deny takes precedence regardless of priority."
+    },
+    "target": {
+      "type": "object",
+      "description": "What this policy applies to.",
+      "properties": {
+        "capabilities": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Capability IDs or glob patterns this policy applies to.",
+          "examples": [["filesystem.*"], ["github.repo.read", "github.repo.write"]]
+        },
+        "risk_tiers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+          },
+          "description": "Apply to all capabilities at these risk tiers."
+        },
+        "actors": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Actor IDs or patterns this policy applies to.",
+          "examples": [["agent-*"], ["user_alice"]]
+        },
+        "actor_types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["agent", "user", "system", "scheduler"]
+          },
+          "description": "Actor types this policy applies to."
+        }
+      },
+      "additionalProperties": false
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/PolicyRule" },
+      "description": "Ordered list of rules. First matching rule determines the decision."
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "last_modified_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Policy automatically deactivates after this time."
+        },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+
+  "definitions": {
+    "PolicyRule": {
+      "type": "object",
+      "required": ["rule_id", "decision"],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "description": "Unique identifier within this policy."
+        },
+        "description": {
+          "type": "string"
+        },
+        "condition": {
+          "$ref": "#/definitions/PolicyCondition",
+          "description": "When this rule applies. If omitted, rule always matches."
+        },
+        "decision": {
+          "type": "string",
+          "enum": ["allow", "deny", "require_approval", "modify", "log_only"],
+          "description": "What to do when the condition matches."
+        },
+        "reason_code": {
+          "type": "string",
+          "description": "Machine-readable reason for the decision.",
+          "examples": ["PATH_NOT_ALLOWED", "RISK_TOO_HIGH", "QUOTA_LOW"]
+        },
+        "modifications": {
+          "type": "object",
+          "description": "When decision = 'modify', describes how to alter the invocation.",
+          "properties": {
+            "override_input": {
+              "type": "object",
+              "description": "Fields to override in the invocation input.",
+              "additionalProperties": true
+            },
+            "inject_options": {
+              "type": "object",
+              "description": "Options to inject into the invocation.",
+              "additionalProperties": true
+            },
+            "override_effective_risk_tier": {
+              "type": "string",
+              "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+              "description": "Override the effective risk tier for this invocation. When multiple policies modify the effective risk tier, the most restrictive (highest) tier wins. Policies MUST NOT use this field to reduce governance strictness — the resolved tier MUST be equal to or more restrictive than the capability's declared risk_tier."
+            }
+          },
+          "additionalProperties": false
+        },
+        "approval": {
+          "type": "object",
+          "description": "When decision = 'require_approval', specifies approval workflow.",
+          "properties": {
+            "approvers": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Who can approve this invocation."
+            },
+            "timeout_ms": {
+              "type": "integer",
+              "description": "How long to wait for approval before auto-denying.",
+              "default": 30000
+            },
+            "auto_approve_below_risk": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Auto-approve if computed risk score is below this threshold."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "PolicyCondition": {
+      "type": "object",
+      "description": "Condition tree. Supports AND/OR/NOT composition.",
+      "properties": {
+        "all_of": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/PolicyCondition" },
+          "description": "All conditions must be true (AND)."
+        },
+        "any_of": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/PolicyCondition" },
+          "description": "At least one condition must be true (OR)."
+        },
+        "not": {
+          "$ref": "#/definitions/PolicyCondition",
+          "description": "Condition must be false (NOT)."
+        },
+        "field": {
+          "type": "string",
+          "description": "Dot-path to a field in the invocation request.",
+          "examples": ["input.path", "actor.actor_type", "capability_id", "options.dry_run"]
+        },
+        "operator": {
+          "type": "string",
+          "enum": ["eq", "ne", "gt", "lt", "gte", "lte", "in", "not_in", "matches", "starts_with", "contains"],
+          "description": "Comparison operator."
+        },
+        "value": {
+          "description": "Value to compare against. Type depends on operator.",
+          "oneOf": [
+            { "type": "string" },
+            { "type": "number" },
+            { "type": "boolean" },
+            { "type": "array", "items": { "type": "string" } }
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+
+  "examples": [
+    {
+      "policy_id": "pol_fs_write_sandbox",
+      "description": "Restrict filesystem writes to /workspace directory only.",
+      "priority": 10,
+      "target": {
+        "capabilities": ["filesystem.write", "filesystem.delete"]
+      },
+      "rules": [
+        {
+          "rule_id": "allow_workspace",
+          "description": "Allow writes under /workspace",
+          "condition": {
+            "field": "input.path",
+            "operator": "starts_with",
+            "value": "/workspace"
+          },
+          "decision": "allow"
+        },
+        {
+          "rule_id": "deny_all_other",
+          "description": "Deny writes outside /workspace",
+          "decision": "deny",
+          "reason_code": "PATH_NOT_ALLOWED"
+        }
+      ]
+    },
+    {
+      "policy_id": "pol_critical_approval",
+      "description": "Require human approval for all CRITICAL-tier capabilities.",
+      "priority": 1,
+      "target": {
+        "risk_tiers": ["CRITICAL"]
+      },
+      "rules": [
+        {
+          "rule_id": "require_human",
+          "decision": "require_approval",
+          "approval": {
+            "approvers": ["admin", "security-team"],
+            "timeout_ms": 60000
+          }
+        }
+      ]
+    },
+    {
+      "policy_id": "pol_agent_budget",
+      "description": "Limit agent invocations to prevent runaway costs.",
+      "target": {
+        "actor_types": ["agent"]
+      },
+      "rules": [
+        {
+          "rule_id": "force_dry_run_high",
+          "description": "Force dry-run for HIGH tier capabilities from agents",
+          "condition": {
+            "all_of": [
+              { "field": "actor.actor_type", "operator": "eq", "value": "agent" },
+              { "field": "risk_tier", "operator": "in", "value": ["HIGH", "CRITICAL"] }
+            ]
+          },
+          "decision": "modify",
+          "modifications": {
+            "inject_options": { "dry_run": true }
+          }
+        }
+      ]
+    }
+  ]
+}

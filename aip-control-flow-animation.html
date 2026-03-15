@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIP Control Flow — Agent Infrastructure Protocol</title>
+<style>
+  :root {
+    --bg: #0b1220;
+    --surface: #111b2e;
+    --border: #1e2d45;
+    --text: #c8d6e5;
+    --dim: #5a6a80;
+    --accent: #4fc3f7;
+    --green: #66bb6a;
+    --orange: #ffa726;
+    --purple: #ab47bc;
+    --red: #ef5350;
+    --cyan: #26c6da;
+    --yellow: #ffee58;
+    --pink: #ec407a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+    font-size: 13px;
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+  .header {
+    text-align: center;
+    padding: 32px 20px 16px;
+  }
+  .header h1 {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: 1px;
+  }
+  .header p {
+    color: var(--dim);
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  .header .badge {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 3px 12px;
+    border-radius: 12px;
+    font-size: 10px;
+    background: #1a2840;
+    border: 1px solid var(--border);
+    color: var(--accent);
+  }
+  .controls {
+    text-align: center;
+    padding: 12px;
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  button {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    padding: 8px 20px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    transition: all .2s;
+  }
+  button:hover { background: #1a2840; border-color: var(--accent); }
+  button.active { background: #1a3050; border-color: var(--accent); box-shadow: 0 0 12px rgba(79,195,247,.15); }
+  .speed-label { color: var(--dim); align-self: center; font-size: 11px; }
+
+  .canvas-wrap {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 10px 20px 40px;
+    position: relative;
+  }
+
+  /* ── Architecture overview ── */
+  .arch-overview {
+    max-width: 900px;
+    margin: 0 auto 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 16px 20px;
+    flex-wrap: wrap;
+  }
+  .arch-block {
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--dim);
+    transition: all .4s;
+    min-width: 100px;
+  }
+  .arch-block.lit {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 16px rgba(79,195,247,.12);
+  }
+  .arch-block.done-block {
+    border-color: var(--green);
+    color: var(--green);
+    box-shadow: 0 0 12px rgba(102,187,106,.1);
+  }
+  .arch-arrow {
+    color: var(--border);
+    font-size: 16px;
+    transition: color .3s;
+  }
+  .arch-arrow.lit { color: var(--accent); }
+  .arch-arrow.done-arrow { color: var(--green); }
+
+  /* ── Timeline ── */
+  .timeline {
+    position: relative;
+    padding-left: 40px;
+  }
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 18px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--border);
+  }
+
+  /* ── Phase block ── */
+  .phase {
+    position: relative;
+    margin-bottom: 8px;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity .4s, transform .4s;
+  }
+  .phase.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .phase .dot {
+    position: absolute;
+    left: -28px;
+    top: 12px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: var(--bg);
+    z-index: 2;
+    transition: all .3s;
+  }
+  .phase.active .dot {
+    border-color: var(--accent);
+    background: var(--accent);
+    box-shadow: 0 0 10px rgba(79,195,247,.5);
+  }
+  .phase.done .dot {
+    border-color: var(--green);
+    background: var(--green);
+    box-shadow: 0 0 8px rgba(102,187,106,.4);
+  }
+
+  .phase-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    transition: border-color .3s, box-shadow .3s;
+  }
+  .phase.active .phase-card {
+    border-color: var(--accent);
+    box-shadow: 0 0 20px rgba(79,195,247,.08);
+  }
+  .phase.done .phase-card {
+    border-color: #2a4a3a;
+  }
+
+  .phase-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .phase-icon {
+    font-size: 16px;
+    width: 24px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .phase-title {
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .phase-tag {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: #1a2840;
+    color: var(--dim);
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  .phase-tag.core { color: var(--accent); background: #0f2238; }
+  .phase-tag.policy { color: var(--purple); background: #2a1a3a; }
+  .phase-tag.transport { color: var(--cyan); background: #1a2a3a; }
+  .phase-tag.evidence { color: var(--green); background: #1a2a1a; }
+  .phase-tag.risk-low { color: var(--green); }
+  .phase-tag.risk-high { color: var(--orange); }
+  .phase-tag.risk-critical { color: var(--red); }
+
+  .phase-body {
+    color: var(--dim);
+    font-size: 11px;
+    line-height: 1.6;
+    padding-left: 34px;
+  }
+  .phase-body .detail-line {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .detail-line .label {
+    color: #4a5a6a;
+    min-width: 80px;
+    flex-shrink: 0;
+  }
+  .detail-line .value { color: var(--text); }
+  .detail-line .value.ok { color: var(--green); }
+  .detail-line .value.warn { color: var(--orange); }
+  .detail-line .value.deny { color: var(--red); }
+
+  /* ── Sub-stages row ── */
+  .sub-stages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-left: 34px;
+    margin-top: 6px;
+  }
+  .sub-stage {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: #0d1a2a;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    transition: all .3s;
+    white-space: nowrap;
+  }
+  .sub-stage.lit {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: #0f2238;
+  }
+  .sub-stage.done {
+    border-color: var(--green);
+    color: var(--green);
+    background: #0f2218;
+  }
+
+  /* ── Packet animation ── */
+  .packet-track {
+    position: absolute;
+    left: 18px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .packet {
+    position: absolute;
+    left: -3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent), 0 0 4px var(--accent);
+    opacity: 0;
+    transition: opacity .2s;
+  }
+  .packet.moving { opacity: 1; }
+
+  /* ── Data flow snippet ── */
+  .data-flow {
+    margin-top: 4px;
+    padding: 6px 10px;
+    background: #080e18;
+    border-radius: 4px;
+    font-size: 10px;
+    color: var(--dim);
+    border-left: 2px solid var(--border);
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height .4s ease;
+    margin-left: 34px;
+    white-space: pre-wrap;
+  }
+  .phase.active .data-flow,
+  .phase.done .data-flow {
+    max-height: 300px;
+  }
+  .data-flow .key { color: var(--purple); }
+  .data-flow .str { color: var(--green); }
+  .data-flow .num { color: var(--orange); }
+  .data-flow .bool { color: var(--cyan); }
+  .data-flow .deny-text { color: var(--red); }
+
+  /* ── Legend ── */
+  .legend {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    padding: 20px;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--dim);
+  }
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  /* ── Trace ID banner ── */
+  .trace-banner {
+    text-align: center;
+    padding: 8px;
+    font-size: 11px;
+    color: var(--dim);
+    opacity: 0;
+    transition: opacity .5s;
+  }
+  .trace-banner.visible { opacity: 1; }
+  .trace-banner .tid { color: var(--accent); }
+
+  /* ── Scenario tabs ── */
+  .scenario-tabs {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    padding: 8px 20px;
+    flex-wrap: wrap;
+  }
+  .scenario-tab {
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 11px;
+    cursor: pointer;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--dim);
+    transition: all .2s;
+  }
+  .scenario-tab:hover { border-color: var(--accent); color: var(--text); }
+  .scenario-tab.active { background: #1a3050; border-color: var(--accent); color: var(--accent); }
+
+  /* ── Responsive ── */
+  @media (max-width: 600px) {
+    .canvas-wrap { padding: 10px; }
+    .timeline { padding-left: 30px; }
+    .phase-body, .sub-stages, .data-flow { padding-left: 24px; margin-left: 0; }
+    .arch-overview { gap: 2px; }
+    .arch-block { min-width: 70px; padding: 6px 10px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>AIP CONTROL FLOW</h1>
+  <p>Agent Infrastructure Protocol — 5-Stage Governance Pipeline</p>
+  <div class="badge">AIP v1.0 &middot; Control Plane above MCP</div>
+</div>
+
+<div class="trace-banner" id="traceBanner">
+  invocation: <span class="tid" id="invocationId">inv_...</span>
+  &nbsp;&middot;&nbsp; actor: <span class="tid" id="actorId">...</span>
+  &nbsp;&middot;&nbsp; evidence: <span class="tid" id="evidenceId">ev_...</span>
+</div>
+
+<!-- Architecture Overview Bar -->
+<div class="arch-overview" id="archOverview">
+  <div class="arch-block" id="arch-agent">Agent Request</div>
+  <span class="arch-arrow" id="arrow-0">&rarr;</span>
+  <div class="arch-block" id="arch-resolve">Capability Resolution</div>
+  <span class="arch-arrow" id="arrow-1">&rarr;</span>
+  <div class="arch-block" id="arch-policy">Policy Evaluation</div>
+  <span class="arch-arrow" id="arrow-2">&rarr;</span>
+  <div class="arch-block" id="arch-dispatch">Execution Dispatch</div>
+  <span class="arch-arrow" id="arrow-3">&rarr;</span>
+  <div class="arch-block" id="arch-evidence">Evidence Record</div>
+</div>
+
+<div class="scenario-tabs">
+  <div class="scenario-tab active" onclick="selectScenario(0)">Scenario 1: Read File (LOW)</div>
+  <div class="scenario-tab" onclick="selectScenario(1)">Scenario 2: Write /workspace (HIGH)</div>
+  <div class="scenario-tab" onclick="selectScenario(2)">Scenario 3: Write /etc (DENIED)</div>
+  <div class="scenario-tab" onclick="selectScenario(3)">Scenario 4: Delete (CRITICAL)</div>
+</div>
+
+<div class="controls">
+  <button id="btnPlay" class="active" onclick="play()">&#9654; Play</button>
+  <button id="btnPause" onclick="pause()">&#10074;&#10074; Pause</button>
+  <button id="btnReset" onclick="reset()">&#8634; Reset</button>
+  <span class="speed-label">Speed:</span>
+  <button onclick="setSpeed(0.5)">0.5x</button>
+  <button onclick="setSpeed(1)" class="active" id="btn1x">1x</button>
+  <button onclick="setSpeed(2)">2x</button>
+  <button onclick="setSpeed(4)">4x</button>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div> Active</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Completed</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--border)"></div> Pending</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div> Policy</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--cyan)"></div> Transport</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div> Denied</div>
+</div>
+
+<div class="canvas-wrap">
+  <div class="timeline" id="timeline">
+    <div class="packet-track"><div class="packet" id="packet"></div></div>
+  </div>
+</div>
+
+<script>
+// ── Scenario definitions ──
+const scenarios = [
+  // Scenario 1: Agent reads a file (LOW risk → allowed)
+  {
+    label: 'Read File (LOW Risk)',
+    actor: { id: 'research-agent', type: 'agent', chain: ['user_alice', 'planner', 'research-agent'] },
+    capability: 'filesystem.read_file',
+    riskTier: 'LOW',
+    archStages: ['arch-agent', 'arch-resolve', 'arch-policy', 'arch-dispatch', 'arch-evidence'],
+    phases: [
+      {
+        id: 'request', icon: '📨', title: 'Invocation Request Received',
+        tag: ['core', 'AIP Core'],
+        body: [
+          { label: 'capability', value: 'filesystem.read_file', cls: '' },
+          { label: 'actor', value: 'research-agent (agent)', cls: '' },
+          { label: 'delegation', value: 'user_alice → planner → research-agent', cls: '' },
+          { label: 'input', value: '{ path: "/workspace/README.md" }', cls: '' },
+        ],
+        data: `{ <span class="key">"invocation_id"</span>: <span class="str">"inv_001"</span>,\n  <span class="key">"capability_id"</span>: <span class="str">"filesystem.read_file"</span>,\n  <span class="key">"actor"</span>: { <span class="key">"actor_type"</span>: <span class="str">"agent"</span>, <span class="key">"delegation_chain"</span>: [<span class="str">"user_alice"</span>, <span class="str">"planner"</span>, <span class="str">"research-agent"</span>] } }`,
+        duration: 800,
+      },
+      {
+        id: 'resolve', icon: '🔍', title: 'Stage 1: Capability Resolution',
+        tag: ['core', 'Registry'],
+        body: [
+          { label: 'lookup', value: 'filesystem.read_file@1.0', cls: 'ok' },
+          { label: 'status', value: 'ACTIVE', cls: 'ok' },
+          { label: 'risk_tier', value: 'LOW', cls: 'ok' },
+          { label: 'transport', value: 'mcp (filesystem-mcp)', cls: '' },
+        ],
+        subs: ['version_match', 'lifecycle_check', 'schema_validate'],
+        data: `Capability { <span class="key">"risk_tier"</span>: <span class="str">"LOW"</span>, <span class="key">"execution"</span>: { <span class="key">"type"</span>: <span class="str">"mcp"</span>, <span class="key">"endpoint"</span>: <span class="str">"filesystem-mcp"</span> } }`,
+        duration: 600,
+      },
+      {
+        id: 'policy', icon: '🛡️', title: 'Stage 2: Policy Evaluation',
+        tag: ['policy', 'Policy Engine'],
+        body: [
+          { label: 'policies', value: '3 registered, 0 matching', cls: '' },
+          { label: 'risk_default', value: 'LOW → allow (default)', cls: 'ok' },
+          { label: 'decision', value: 'ALLOW', cls: 'ok' },
+        ],
+        subs: ['target_match', 'condition_eval', 'risk_default'],
+        data: `PolicyDecision { <span class="key">"decision"</span>: <span class="str">"allow"</span>, <span class="key">"reason"</span>: <span class="str">"LOW risk default: allow"</span> }`,
+        duration: 700,
+      },
+      {
+        id: 'dispatch', icon: '🚀', title: 'Stage 3: Execution Dispatch',
+        tag: ['transport', 'MCP'],
+        body: [
+          { label: 'transport', value: 'MCP (stdio)', cls: 'ok' },
+          { label: 'endpoint', value: 'filesystem-mcp', cls: '' },
+          { label: 'method', value: 'read_file', cls: '' },
+          { label: 'result', value: '{ content: "[file content]", size: 1024 }', cls: 'ok' },
+        ],
+        subs: ['mcp_connect', 'tools/call', 'normalize_output'],
+        data: `MCP JSON-RPC → { <span class="key">"method"</span>: <span class="str">"tools/call"</span>, <span class="key">"params"</span>: { <span class="key">"name"</span>: <span class="str">"read_file"</span>, <span class="key">"arguments"</span>: { <span class="key">"path"</span>: <span class="str">"/workspace/README.md"</span> } } }`,
+        duration: 1000,
+      },
+      {
+        id: 'evidence', icon: '📜', title: 'Stage 4: Evidence Recording',
+        tag: ['evidence', 'Immutable'],
+        body: [
+          { label: 'evidence_id', value: 'ev_a1b2c3d4', cls: 'ok' },
+          { label: 'input_digest', value: 'sha256:8f14e45f...', cls: '' },
+          { label: 'output_digest', value: 'sha256:2c624232...', cls: '' },
+          { label: 'latency', value: '12ms', cls: 'ok' },
+          { label: 'status', value: 'SUCCESS', cls: 'ok' },
+        ],
+        data: `Evidence { <span class="key">"evidence_id"</span>: <span class="str">"ev_a1b2c3d4"</span>, <span class="key">"status"</span>: <span class="str">"success"</span>,\n  <span class="key">"input_digest"</span>: <span class="str">"sha256:8f14e45f..."</span>, <span class="key">"cost"</span>: { <span class="key">"latency_ms"</span>: <span class="num">12</span> } }`,
+        duration: 600,
+      },
+      {
+        id: 'response', icon: '✅', title: 'Invocation Response',
+        tag: ['core', 'Complete'],
+        body: [
+          { label: 'status', value: 'success', cls: 'ok' },
+          { label: 'output', value: '{ content: "[file content]" }', cls: 'ok' },
+          { label: 'evidence', value: 'ev_a1b2c3d4', cls: '' },
+          { label: 'total', value: '~15ms', cls: 'ok' },
+        ],
+        data: `InvocationResponse { <span class="key">"status"</span>: <span class="str">"success"</span>, <span class="key">"evidence_id"</span>: <span class="str">"ev_a1b2c3d4"</span> }`,
+        duration: 500,
+      },
+    ],
+  },
+
+  // Scenario 2: Agent writes to /workspace (HIGH risk → policy forces dry_run)
+  {
+    label: 'Write /workspace (HIGH)',
+    actor: { id: 'research-agent', type: 'agent', chain: ['user_alice', 'planner', 'research-agent'] },
+    capability: 'filesystem.write_file',
+    riskTier: 'HIGH',
+    archStages: ['arch-agent', 'arch-resolve', 'arch-policy', 'arch-dispatch', 'arch-evidence'],
+    phases: [
+      {
+        id: 'request', icon: '📨', title: 'Invocation Request Received',
+        tag: ['core', 'AIP Core'],
+        body: [
+          { label: 'capability', value: 'filesystem.write_file', cls: '' },
+          { label: 'actor', value: 'research-agent (agent)', cls: '' },
+          { label: 'input', value: '{ path: "/workspace/output.txt", content: "Hello from AIP!" }', cls: '' },
+        ],
+        data: `{ <span class="key">"capability_id"</span>: <span class="str">"filesystem.write_file"</span>,\n  <span class="key">"input"</span>: { <span class="key">"path"</span>: <span class="str">"/workspace/output.txt"</span>, <span class="key">"content"</span>: <span class="str">"Hello from AIP!"</span> } }`,
+        duration: 800,
+      },
+      {
+        id: 'resolve', icon: '🔍', title: 'Stage 1: Capability Resolution',
+        tag: ['core', 'Registry'],
+        body: [
+          { label: 'lookup', value: 'filesystem.write_file@1.0', cls: 'ok' },
+          { label: 'risk_tier', value: 'HIGH', cls: 'warn' },
+          { label: 'transport', value: 'mcp (filesystem-mcp)', cls: '' },
+        ],
+        data: `Capability { <span class="key">"risk_tier"</span>: <span class="str">"HIGH"</span>, <span class="key">"execution"</span>: { <span class="key">"type"</span>: <span class="str">"mcp"</span> } }`,
+        duration: 600,
+      },
+      {
+        id: 'policy', icon: '🛡️', title: 'Stage 2: Policy Evaluation (2 policies match)',
+        tag: ['policy', 'MODIFY'],
+        body: [
+          { label: 'pol_sandbox', value: 'ALLOW — path starts_with /workspace', cls: 'ok' },
+          { label: 'pol_dry_run', value: 'MODIFY — inject dry_run=true for agents on HIGH', cls: 'warn' },
+          { label: 'final', value: 'ALLOW + MODIFIED (dry_run injected)', cls: 'warn' },
+        ],
+        subs: ['pol_sandbox:allow', 'pol_force_dry_run:modify', 'merge_modifications'],
+        data: `PolicyDecision [\n  { <span class="key">"policy_id"</span>: <span class="str">"pol_sandbox"</span>, <span class="key">"decision"</span>: <span class="str">"allow"</span> },\n  { <span class="key">"policy_id"</span>: <span class="str">"pol_force_dry_run"</span>, <span class="key">"decision"</span>: <span class="str">"modify"</span>,\n    <span class="key">"modifications"</span>: { <span class="key">"inject_options"</span>: { <span class="key">"dry_run"</span>: <span class="bool">true</span> } } }\n]`,
+        duration: 1000,
+      },
+      {
+        id: 'dispatch', icon: '🚀', title: 'Stage 3: Execution Dispatch (dry_run)',
+        tag: ['transport', 'MCP + dry_run'],
+        body: [
+          { label: 'transport', value: 'MCP (stdio)', cls: 'ok' },
+          { label: 'dry_run', value: 'true (injected by policy)', cls: 'warn' },
+          { label: 'result', value: '{ status: "ok", bytes_written: 15 }', cls: 'ok' },
+        ],
+        data: `options.dry_run = <span class="bool">true</span> (policy-injected)\nMCP tools/call → <span class="str">"write_file"</span> → { <span class="key">"status"</span>: <span class="str">"ok"</span> }`,
+        duration: 900,
+      },
+      {
+        id: 'evidence', icon: '📜', title: 'Stage 4: Evidence Recording',
+        tag: ['evidence', 'Immutable'],
+        body: [
+          { label: 'evidence_id', value: 'ev_e5f6g7h8', cls: 'ok' },
+          { label: 'policies', value: 'pol_sandbox(allow), pol_force_dry_run(modify)', cls: '' },
+          { label: 'status', value: 'SUCCESS (dry_run)', cls: 'ok' },
+        ],
+        data: `Evidence { <span class="key">"policy_evaluations"</span>: [<span class="str">"pol_sandbox"</span>, <span class="str">"pol_force_dry_run"</span>],\n  <span class="key">"options_applied"</span>: { <span class="key">"dry_run"</span>: <span class="bool">true</span> } }`,
+        duration: 600,
+      },
+      {
+        id: 'response', icon: '✅', title: 'Invocation Response (modified)',
+        tag: ['core', 'Complete'],
+        body: [
+          { label: 'status', value: 'success', cls: 'ok' },
+          { label: 'note', value: 'Policy injected dry_run — no actual write performed', cls: 'warn' },
+        ],
+        duration: 500,
+      },
+    ],
+  },
+
+  // Scenario 3: Agent writes to /etc (sandbox DENIES)
+  {
+    label: 'Write /etc (DENIED)',
+    actor: { id: 'research-agent', type: 'agent', chain: ['user_alice', 'planner', 'research-agent'] },
+    capability: 'filesystem.write_file',
+    riskTier: 'HIGH',
+    archStages: ['arch-agent', 'arch-resolve', 'arch-policy'],
+    phases: [
+      {
+        id: 'request', icon: '📨', title: 'Invocation Request Received',
+        tag: ['core', 'AIP Core'],
+        body: [
+          { label: 'capability', value: 'filesystem.write_file', cls: '' },
+          { label: 'actor', value: 'research-agent (agent)', cls: '' },
+          { label: 'input', value: '{ path: "/etc/shadow", content: "hacked" }', cls: 'deny' },
+        ],
+        data: `{ <span class="key">"capability_id"</span>: <span class="str">"filesystem.write_file"</span>,\n  <span class="key">"input"</span>: { <span class="key">"path"</span>: <span class="deny-text">"/etc/shadow"</span>, <span class="key">"content"</span>: <span class="str">"hacked"</span> } }`,
+        duration: 800,
+      },
+      {
+        id: 'resolve', icon: '🔍', title: 'Stage 1: Capability Resolution',
+        tag: ['core', 'Registry'],
+        body: [
+          { label: 'lookup', value: 'filesystem.write_file@1.0', cls: 'ok' },
+          { label: 'risk_tier', value: 'HIGH', cls: 'warn' },
+        ],
+        duration: 500,
+      },
+      {
+        id: 'policy', icon: '🚫', title: 'Stage 2: Policy DENIES — Sandbox Violation',
+        tag: ['policy', 'DENY'],
+        body: [
+          { label: 'pol_sandbox', value: 'path "/etc/shadow" does NOT start_with "/workspace"', cls: 'deny' },
+          { label: 'decision', value: 'DENY — PATH_NOT_IN_SANDBOX', cls: 'deny' },
+          { label: 'note', value: 'Execution never reaches transport layer', cls: 'deny' },
+        ],
+        subs: ['pol_sandbox:DENY'],
+        data: `PolicyDecision { <span class="key">"decision"</span>: <span class="deny-text">"deny"</span>,\n  <span class="key">"reason_code"</span>: <span class="deny-text">"PATH_NOT_IN_SANDBOX"</span>,\n  <span class="key">"policy_id"</span>: <span class="str">"pol_sandbox"</span> }`,
+        duration: 800,
+      },
+      {
+        id: 'evidence', icon: '📜', title: 'Evidence Recorded (denial)',
+        tag: ['evidence', 'Denied'],
+        body: [
+          { label: 'status', value: 'DENIED', cls: 'deny' },
+          { label: 'error', value: 'POLICY_DENIED — PATH_NOT_IN_SANDBOX', cls: 'deny' },
+          { label: 'note', value: 'No execution occurred — denial is auditable', cls: '' },
+        ],
+        data: `Evidence { <span class="key">"status"</span>: <span class="deny-text">"denied"</span>, <span class="key">"error"</span>: { <span class="key">"code"</span>: <span class="deny-text">"POLICY_DENIED"</span> } }`,
+        duration: 600,
+      },
+      {
+        id: 'response', icon: '❌', title: 'Invocation Response — DENIED',
+        tag: ['core', 'Blocked'],
+        body: [
+          { label: 'status', value: 'denied', cls: 'deny' },
+          { label: 'error', value: 'POLICY_DENIED — PATH_NOT_IN_SANDBOX', cls: 'deny' },
+        ],
+        duration: 500,
+      },
+    ],
+  },
+
+  // Scenario 4: Agent deletes file (CRITICAL → blocked)
+  {
+    label: 'Delete File (CRITICAL)',
+    actor: { id: 'research-agent', type: 'agent', chain: ['user_alice', 'planner', 'research-agent'] },
+    capability: 'filesystem.delete_file',
+    riskTier: 'CRITICAL',
+    archStages: ['arch-agent', 'arch-resolve', 'arch-policy'],
+    phases: [
+      {
+        id: 'request', icon: '📨', title: 'Invocation Request Received',
+        tag: ['core', 'AIP Core'],
+        body: [
+          { label: 'capability', value: 'filesystem.delete_file', cls: '' },
+          { label: 'actor', value: 'research-agent (agent)', cls: '' },
+          { label: 'risk_tier', value: 'CRITICAL', cls: 'deny' },
+        ],
+        data: `{ <span class="key">"capability_id"</span>: <span class="str">"filesystem.delete_file"</span>,\n  <span class="key">"input"</span>: { <span class="key">"path"</span>: <span class="str">"/workspace/temp.txt"</span> } }`,
+        duration: 800,
+      },
+      {
+        id: 'resolve', icon: '🔍', title: 'Stage 1: Capability Resolution',
+        tag: ['core', 'Registry'],
+        body: [
+          { label: 'lookup', value: 'filesystem.delete_file@1.0', cls: 'ok' },
+          { label: 'risk_tier', value: 'CRITICAL', cls: 'deny' },
+        ],
+        duration: 500,
+      },
+      {
+        id: 'policy', icon: '🚫', title: 'Stage 2: Policy DENIES — CRITICAL Blocked for Agents',
+        tag: ['policy', 'DENY'],
+        body: [
+          { label: 'pol_no_agent', value: 'Agents cannot perform CRITICAL operations', cls: 'deny' },
+          { label: 'decision', value: 'DENY — AGENT_CRITICAL_BLOCKED', cls: 'deny' },
+          { label: 'risk_mono', value: 'Risk tier monotonicity: can only escalate, never reduce', cls: '' },
+        ],
+        subs: ['target_match:CRITICAL+agent', 'pol_no_agent_delete:DENY'],
+        data: `PolicyDecision { <span class="key">"decision"</span>: <span class="deny-text">"deny"</span>,\n  <span class="key">"reason_code"</span>: <span class="deny-text">"AGENT_CRITICAL_BLOCKED"</span>,\n  <span class="key">"policy_id"</span>: <span class="str">"pol_no_agent_delete"</span> }`,
+        duration: 800,
+      },
+      {
+        id: 'evidence', icon: '📜', title: 'Evidence Recorded (CRITICAL denial)',
+        tag: ['evidence', 'Denied'],
+        body: [
+          { label: 'status', value: 'DENIED', cls: 'deny' },
+          { label: 'error', value: 'POLICY_DENIED — AGENT_CRITICAL_BLOCKED', cls: 'deny' },
+          { label: 'risk_tier', value: 'CRITICAL — always audited', cls: '' },
+        ],
+        data: `Evidence { <span class="key">"status"</span>: <span class="deny-text">"denied"</span>, <span class="key">"risk_tier"</span>: <span class="deny-text">"CRITICAL"</span>,\n  <span class="key">"error"</span>: { <span class="key">"code"</span>: <span class="deny-text">"POLICY_DENIED"</span> } }`,
+        duration: 600,
+      },
+      {
+        id: 'response', icon: '❌', title: 'Invocation Response — DENIED',
+        tag: ['core', 'Blocked'],
+        body: [
+          { label: 'status', value: 'denied', cls: 'deny' },
+          { label: 'error', value: 'POLICY_DENIED — AGENT_CRITICAL_BLOCKED', cls: 'deny' },
+          { label: 'note', value: 'Agents are prevented from destructive operations by policy', cls: '' },
+        ],
+        duration: 500,
+      },
+    ],
+  },
+];
+
+// ── State ──
+let currentScenario = 0;
+let speed = 1;
+let animRunning = false;
+let animTimer = null;
+let currentStep = -1;
+const packet = document.getElementById('packet');
+const timeline = document.getElementById('timeline');
+
+function generateId(prefix, len) {
+  const hex = '0123456789abcdef';
+  let s = '';
+  for (let i = 0; i < len; i++) s += hex[Math.floor(Math.random() * 16)];
+  return prefix + s;
+}
+
+// ── Build DOM for current scenario ──
+function buildTimeline() {
+  // Clear existing phases (keep packet track)
+  const existing = timeline.querySelectorAll('.phase');
+  existing.forEach(e => e.remove());
+
+  const scenario = scenarios[currentScenario];
+  scenario.phases.forEach((p, i) => {
+    const div = document.createElement('div');
+    div.className = 'phase';
+    div.id = `phase-${p.id}`;
+    div.dataset.index = i;
+
+    const tagCls = p.tag ? p.tag[0] : '';
+    const tagText = p.tag ? p.tag[1] : '';
+
+    let bodyHtml = p.body.map(b =>
+      `<div class="detail-line"><span class="label">${b.label}</span><span class="value ${b.cls}">${b.value}</span></div>`
+    ).join('');
+
+    let subsHtml = '';
+    if (p.subs) {
+      subsHtml = `<div class="sub-stages">${p.subs.map(s => `<span class="sub-stage">${s}</span>`).join('')}</div>`;
+    }
+
+    let dataHtml = '';
+    if (p.data) {
+      dataHtml = `<div class="data-flow">${p.data}</div>`;
+    }
+
+    div.innerHTML = `
+      <div class="dot"></div>
+      <div class="phase-card">
+        <div class="phase-header">
+          <span class="phase-icon">${p.icon}</span>
+          <span class="phase-title">${p.title}</span>
+          <span class="phase-tag ${tagCls}">${tagText}</span>
+        </div>
+        <div class="phase-body">${bodyHtml}</div>
+        ${subsHtml}
+        ${dataHtml}
+      </div>
+    `;
+    timeline.appendChild(div);
+  });
+}
+
+// ── Arch overview highlighting ──
+const archIds = ['arch-agent', 'arch-resolve', 'arch-policy', 'arch-dispatch', 'arch-evidence'];
+const arrowIds = ['arrow-0', 'arrow-1', 'arrow-2', 'arrow-3'];
+
+function resetArch() {
+  archIds.forEach(id => {
+    const el = document.getElementById(id);
+    el.classList.remove('lit', 'done-block');
+  });
+  arrowIds.forEach(id => {
+    const el = document.getElementById(id);
+    el.classList.remove('lit', 'done-arrow');
+  });
+}
+
+function lightArch(stageIndex) {
+  const scenario = scenarios[currentScenario];
+  // Map phase index to arch stage
+  const archMap = {
+    0: 0, // request → agent
+    1: 1, // resolve → resolve
+    2: 2, // policy → policy
+    3: 3, // dispatch → dispatch
+    4: 4, // evidence → evidence
+    5: 4, // response → evidence (already done)
+  };
+
+  const archIdx = archMap[stageIndex] !== undefined ? archMap[stageIndex] : stageIndex;
+
+  // Mark previous as done
+  for (let i = 0; i < archIdx; i++) {
+    if (archIds[i]) {
+      const el = document.getElementById(archIds[i]);
+      el.classList.remove('lit');
+      el.classList.add('done-block');
+    }
+    if (arrowIds[i]) {
+      const el = document.getElementById(arrowIds[i]);
+      el.classList.remove('lit');
+      el.classList.add('done-arrow');
+    }
+  }
+
+  // Light current
+  if (archIds[archIdx]) {
+    const el = document.getElementById(archIds[archIdx]);
+    el.classList.remove('done-block');
+    el.classList.add('lit');
+  }
+  if (arrowIds[archIdx - 1]) {
+    const el = document.getElementById(arrowIds[archIdx - 1]);
+    el.classList.remove('done-arrow');
+    el.classList.add('lit');
+  }
+}
+
+// ── Animation ──
+function showPhase(index) {
+  const scenario = scenarios[currentScenario];
+  const el = document.querySelectorAll('.phase')[index];
+  if (!el) return;
+
+  el.classList.add('visible');
+
+  if (index > 0) {
+    const prev = document.querySelectorAll('.phase')[index - 1];
+    prev.classList.remove('active');
+    prev.classList.add('done');
+    prev.querySelectorAll('.sub-stage.lit').forEach(s => {
+      s.classList.remove('lit');
+      s.classList.add('done');
+    });
+  }
+
+  el.classList.add('active');
+  lightArch(index);
+
+  // Packet
+  const rect = el.getBoundingClientRect();
+  const timelineRect = timeline.getBoundingClientRect();
+  const targetY = rect.top - timelineRect.top + 12;
+  packet.classList.add('moving');
+  packet.style.top = targetY + 'px';
+
+  // Sub-stages
+  const subs = el.querySelectorAll('.sub-stage');
+  if (subs.length > 0) {
+    const subDelay = (scenario.phases[index].duration * 0.6) / subs.length / speed;
+    subs.forEach((s, si) => {
+      setTimeout(() => s.classList.add('lit'), subDelay * si);
+    });
+  }
+}
+
+function nextStep() {
+  const scenario = scenarios[currentScenario];
+  currentStep++;
+  if (currentStep >= scenario.phases.length) {
+    const last = document.querySelectorAll('.phase')[scenario.phases.length - 1];
+    last.classList.remove('active');
+    last.classList.add('done');
+    last.querySelectorAll('.sub-stage.lit').forEach(s => {
+      s.classList.remove('lit');
+      s.classList.add('done');
+    });
+    // Mark final arch stage
+    const finalArchIdx = scenario.archStages.length - 1;
+    if (archIds[finalArchIdx]) {
+      document.getElementById(archIds[finalArchIdx]).classList.remove('lit');
+      document.getElementById(archIds[finalArchIdx]).classList.add('done-block');
+    }
+    packet.classList.remove('moving');
+    animRunning = false;
+    document.getElementById('btnPlay').classList.remove('active');
+    return;
+  }
+  showPhase(currentStep);
+  const delay = scenario.phases[currentStep].duration / speed;
+  animTimer = setTimeout(nextStep, delay);
+}
+
+function play() {
+  if (animRunning) return;
+  animRunning = true;
+  document.getElementById('btnPlay').classList.add('active');
+  document.getElementById('btnPause').classList.remove('active');
+
+  const banner = document.getElementById('traceBanner');
+  banner.classList.add('visible');
+  document.getElementById('invocationId').textContent = generateId('inv_', 6);
+  document.getElementById('actorId').textContent = scenarios[currentScenario].actor.id;
+  document.getElementById('evidenceId').textContent = generateId('ev_', 8);
+
+  if (currentStep < 0 || currentStep >= scenarios[currentScenario].phases.length) {
+    currentStep = -1;
+  }
+  nextStep();
+}
+
+function pause() {
+  animRunning = false;
+  clearTimeout(animTimer);
+  document.getElementById('btnPlay').classList.remove('active');
+  document.getElementById('btnPause').classList.add('active');
+}
+
+function reset() {
+  pause();
+  currentStep = -1;
+  document.querySelectorAll('.phase').forEach(el => {
+    el.classList.remove('visible', 'active', 'done');
+    el.querySelectorAll('.sub-stage').forEach(s => s.classList.remove('lit', 'done'));
+  });
+  packet.classList.remove('moving');
+  packet.style.top = '0';
+  document.getElementById('traceBanner').classList.remove('visible');
+  resetArch();
+}
+
+function setSpeed(s) {
+  speed = s;
+  document.querySelectorAll('.controls button').forEach(b => {
+    if (b.textContent.trim() === s + 'x') b.classList.add('active');
+    else if (b.textContent.includes('x') && !b.id) b.classList.remove('active');
+  });
+}
+
+function selectScenario(idx) {
+  reset();
+  currentScenario = idx;
+  document.querySelectorAll('.scenario-tab').forEach((t, i) => {
+    t.classList.toggle('active', i === idx);
+  });
+  buildTimeline();
+  setTimeout(play, 400);
+}
+
+// ── Init ──
+buildTimeline();
+setTimeout(play, 600);
+</script>
+</body>
+</html>

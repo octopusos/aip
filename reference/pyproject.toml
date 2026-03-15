@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aip-runtime"
+version = "0.1.0"
+description = "Reference implementation of the Agent Infrastructure Protocol (AIP) — a control-plane protocol for AI agent execution systems."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+authors = [
+    { name = "OctopusOS Contributors" },
+]
+keywords = ["ai", "agent", "mcp", "governance", "protocol", "infrastructure"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: System :: Systems Administration",
+]
+
+[project.optional-dependencies]
+http = ["fastapi>=0.100", "pydantic>=2.0", "uvicorn>=0.20"]
+dev = ["pytest>=7.0", "httpx>=0.24"]
+
+[project.urls]
+Homepage = "https://github.com/octopusos/agent-infra-protocol"
+Documentation = "https://github.com/octopusos/agent-infra-protocol/tree/main/spec"
+Repository = "https://github.com/octopusos/agent-infra-protocol"
+Issues = "https://github.com/octopusos/agent-infra-protocol/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["aip_runtime"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

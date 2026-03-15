@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aip-spec.org/v1/quota.json",
+  "title": "AIP Quota Specification",
+  "description": "Canonical shape for resource quotas. Quotas constrain capability invocations across multiple dimensions (rate, cost, concurrency). A QuotaSpec can be attached to a capability, actor, session, or tenant scope. Quota is not a core AIP object — it is a reusable schema referenced by capabilities, policies, and runtime configuration.",
+  "type": "object",
+  "properties": {
+    "scope": {
+      "type": "string",
+      "enum": ["capability", "actor", "session", "tenant", "global"],
+      "description": "What level this quota applies to.",
+      "default": "capability"
+    },
+    "max_calls_per_minute": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Maximum invocations per minute."
+    },
+    "max_calls_per_hour": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Maximum invocations per hour."
+    },
+    "max_calls_per_day": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Maximum invocations per day."
+    },
+    "max_tokens_per_day": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Maximum LLM tokens consumed per day across all invocations in this scope."
+    },
+    "max_cost_per_day": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Maximum cost per day in cost_currency units."
+    },
+    "cost_currency": {
+      "type": "string",
+      "description": "Currency for max_cost_per_day (e.g., 'USD', 'credits').",
+      "default": "USD"
+    },
+    "max_parallel": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Maximum concurrent invocations."
+    },
+    "window_strategy": {
+      "type": "string",
+      "enum": ["sliding", "fixed", "calendar"],
+      "description": "How time windows are computed. sliding = rolling window from now. fixed = fixed intervals (e.g., every 60s). calendar = aligned to clock boundaries (midnight, top of hour).",
+      "default": "sliding"
+    }
+  },
+  "additionalProperties": false,
+  "examples": [
+    {
+      "scope": "capability",
+      "max_calls_per_minute": 60,
+      "max_calls_per_day": 10000,
+      "max_tokens_per_day": 1000000,
+      "max_cost_per_day": 50.00,
+      "cost_currency": "USD",
+      "max_parallel": 5
+    },
+    {
+      "scope": "actor",
+      "max_calls_per_day": 5000,
+      "max_cost_per_day": 25.00,
+      "cost_currency": "USD"
+    },
+    {
+      "scope": "session",
+      "max_calls_per_hour": 200,
+      "max_tokens_per_day": 500000,
+      "max_parallel": 3
+    }
+  ]
+}
